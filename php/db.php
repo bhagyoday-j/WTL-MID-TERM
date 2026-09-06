@@ -1,6 +1,6 @@
 <?php
 
-$env = parse_ini_file(".env");
+$env = parse_ini_file(__DIR__ . '/../.env');
 
 $mysqli = mysqli_init();
 
