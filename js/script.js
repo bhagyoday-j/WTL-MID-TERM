@@ -24,7 +24,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnSaveEdit = document.getElementById("btn-save-edit");
     const btnCancelEdit = document.getElementById("btn-cancel-edit");
 
-    // DOM Elements - Delete Modal & Table
+    // DOM Elements - Search, Delete Modal & Table
+    const searchInput = document.getElementById("search-input");
     const deleteModal = document.getElementById("deleteModal");
     const btnConfirmDelete = document.getElementById("btn-confirm-delete");
     const btnCancelDelete = document.getElementById("btn-cancel-delete");
@@ -171,7 +172,7 @@ document.addEventListener("DOMContentLoaded", () => {
         return isValid;
     }
 
-    // Dynamic Event Handlers
+    // Dynamic Event Handlers for Validation
     [inputTitle, inputSubject, inputUploadedBy].forEach(el => el.addEventListener("input", validateUploadForm));
     [inputSemester, inputType, inputFile].forEach(el => el.addEventListener("change", validateUploadForm));
 
@@ -185,7 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
             .then(res => {
                 if (res.success) {
                     loadedMaterials = res.data;
-                    renderTable(loadedMaterials);
+                    applySearchFilter();
                 } else {
                     showStatus(res.message, true);
                 }
@@ -193,13 +194,32 @@ document.addEventListener("DOMContentLoaded", () => {
             .catch(() => showStatus("Error connecting to server.", true));
     }
 
+    // Live Instant Search Filter
+    function applySearchFilter() {
+        const query = searchInput.value.toLowerCase().trim();
+        if (!query) {
+            renderTable(loadedMaterials);
+            return;
+        }
+
+        const filtered = loadedMaterials.filter(item => {
+            const subjectMatch = item.subject_name.toLowerCase().includes(query);
+            const titleMatch = item.title.toLowerCase().includes(query);
+            return subjectMatch || titleMatch;
+        });
+
+        renderTable(filtered);
+    }
+
+    searchInput.addEventListener("input", applySearchFilter);
+
     // Render Table Content
     function renderTable(data) {
         tbody.innerHTML = "";
 
         if (data.length === 0) {
             const row = document.createElement("tr");
-            row.innerHTML = `<td colspan="7" style="text-align: center; color: #777;">No study materials available.</td>`;
+            row.innerHTML = `<td colspan="7" style="text-align: center; color: #777;">No matching study materials found.</td>`;
             tbody.appendChild(row);
             return;
         }

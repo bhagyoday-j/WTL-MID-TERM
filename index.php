@@ -80,7 +80,15 @@
 
         <!-- List Table Section -->
         <section id="list-section">
-            <h2>Uploaded Materials</h2>
+            <div class="table-header-container">
+                <h2>Uploaded Materials</h2>
+                <!-- Search Box Bar -->
+                <div class="search-box">
+                    <label for="search-input" class="visually-hidden">Search Materials:</label>
+                    <input type="text" id="search-input" placeholder="🔍 Search by Subject or Title...">
+                </div>
+            </div>
+
             <table>
                 <thead>
                     <tr>
