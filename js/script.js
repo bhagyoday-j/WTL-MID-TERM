@@ -1,200 +1,362 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // DOM Elements
-    const form = document.getElementById('registrationForm');
-    const fullNameInput = document.getElementById('fullName');
-    const emailInput = document.getElementById('email');
-    const phoneInput = document.getElementById('phone');
-    const departmentSelect = document.getElementById('department');
-    const academicYearSelect = document.getElementById('academicYear');
-    const studentIdInput = document.getElementById('studentId');
-    const submitBtn = document.getElementById('submitBtn');
-    const btnText = submitBtn.querySelector('.btn-text');
-    const spinner = submitBtn.querySelector('.spinner');
-    const formAlert = document.getElementById('formAlert');
-    
-    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-    const navLinks = document.getElementById('navLinks');
-    const navItems = document.querySelectorAll('.nav-item');
+document.addEventListener("DOMContentLoaded", () => {
+    let deleteTargetId = null;
 
-    // Validation Regex Patterns
-    const patterns = {
-        fullName: /^[a-zA-Z\s]{3,50}$/,
-        email: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-        phone: /^[0-9]{10}$/,
-        studentId: /^[a-zA-Z0-9\/-]{4,20}$/
-    };
+    // DOM Elements - Upload Form
+    const uploadForm = document.getElementById("uploadForm");
+    const inputTitle = document.getElementById("title");
+    const inputSubject = document.getElementById("subject");
+    const inputSemester = document.getElementById("semester");
+    const inputType = document.getElementById("material_type");
+    const inputUploadedBy = document.getElementById("uploaded_by");
+    const inputFile = document.getElementById("file_upload");
+    const btnSubmit = document.getElementById("btn-submit");
 
-    // Initialize Event Listeners
-    initNavigation();
-    initFormValidation();
+    // DOM Elements - Edit Form & Modal
+    const editModal = document.getElementById("editModal");
+    const editForm = document.getElementById("editForm");
+    const editId = document.getElementById("edit_id");
+    const editTitle = document.getElementById("edit_title");
+    const editSubject = document.getElementById("edit_subject");
+    const editSemester = document.getElementById("edit_semester");
+    const editType = document.getElementById("edit_material_type");
+    const editUploadedBy = document.getElementById("edit_uploaded_by");
+    const editFile = document.getElementById("edit_file_upload");
+    const btnSaveEdit = document.getElementById("btn-save-edit");
+    const btnCancelEdit = document.getElementById("btn-cancel-edit");
 
-    // Mobile Navigation Toggle
-    function initNavigation() {
-        if (mobileMenuBtn && navLinks) {
-            mobileMenuBtn.addEventListener('click', () => {
-                mobileMenuBtn.classList.toggle('active');
-                navLinks.classList.toggle('active');
-            });
+    // DOM Elements - Delete Modal & Table
+    const deleteModal = document.getElementById("deleteModal");
+    const btnConfirmDelete = document.getElementById("btn-confirm-delete");
+    const btnCancelDelete = document.getElementById("btn-cancel-delete");
+    const tbody = document.getElementById("materials-tbody");
+    const statusMessage = document.getElementById("status-message");
 
-            // Close menu when clicking a link
-            navItems.forEach(item => {
-                item.addEventListener('click', () => {
-                    mobileMenuBtn.classList.remove('active');
-                    navLinks.classList.remove('active');
-                });
-            });
+    // Local cached copy of data retrieved from server
+    let loadedMaterials = [];
+
+    // Flash Feedback Message Banner
+    function showStatus(message, isError = false) {
+        statusMessage.textContent = message;
+        statusMessage.style.backgroundColor = isError ? "#f8d7da" : "#d4edda";
+        statusMessage.style.color = isError ? "#721c24" : "#155724";
+        statusMessage.style.borderColor = isError ? "#f5c6cb" : "#c3e6cb";
+        statusMessage.removeAttribute("hidden");
+        setTimeout(() => {
+            statusMessage.setAttribute("hidden", "true");
+        }, 4000);
+    }
+
+    // PDF Check
+    function isPdfFile(file) {
+        if (!file) return false;
+        return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+    }
+
+    // Error Message Rendering Helper
+    function setError(elementId, message) {
+        const errSpan = document.getElementById(`err-${elementId}`);
+        const inputField = document.getElementById(elementId);
+        if (errSpan) errSpan.textContent = message;
+        if (inputField) {
+            if (message) {
+                inputField.classList.add("invalid");
+            } else {
+                inputField.classList.remove("invalid");
+            }
         }
     }
 
-    // Form Field Validation Handlers
-    function initFormValidation() {
-        // Blur / Input Listeners for Real-time feedback
-        fullNameInput.addEventListener('input', () => validateFullName());
-        emailInput.addEventListener('input', () => validateEmail());
-        phoneInput.addEventListener('input', () => validatePhone());
-        departmentSelect.addEventListener('change', () => validateDepartment());
-        academicYearSelect.addEventListener('change', () => validateAcademicYear());
-        studentIdInput.addEventListener('input', () => validateStudentId());
+    // Validate Upload Form
+    function validateUploadForm() {
+        let isValid = true;
 
-        // Form Submit Handler
-        form.addEventListener('submit', (e) => {
-            e.preventDefault();
+        if (!inputTitle.value.trim()) {
+            setError("title", "Title cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("title", "");
+        }
 
-            // Run all validations
-            const isValidName = validateFullName();
-            const isValidEmail = validateEmail();
-            const isValidPhone = validatePhone();
-            const isValidDepartment = validateDepartment();
-            const isValidYear = validateAcademicYear();
-            const isValidStudentId = validateStudentId();
+        if (!inputSubject.value.trim()) {
+            setError("subject", "Subject name cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("subject", "");
+        }
 
-            const isFormValid = isValidName && isValidEmail && isValidPhone && 
-                                isValidDepartment && isValidYear && isValidStudentId;
+        if (!inputSemester.value) {
+            setError("semester", "Semester must be selected.");
+            isValid = false;
+        } else {
+            setError("semester", "");
+        }
 
-            if (isFormValid) {
-                simulateFormSubmission();
-            } else {
-                showAlert('Please correct the highlighted errors before submitting.', 'danger');
-            }
+        if (!inputType.value) {
+            setError("material_type", "Material type must be selected.");
+            isValid = false;
+        } else {
+            setError("material_type", "");
+        }
+
+        if (!inputUploadedBy.value.trim()) {
+            setError("uploaded_by", "Uploaded by cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("uploaded_by", "");
+        }
+
+        const file = inputFile.files[0];
+        if (!file) {
+            setError("file_upload", "Please select a file.");
+            isValid = false;
+        } else if (!isPdfFile(file)) {
+            setError("file_upload", "File must be a PDF document.");
+            isValid = false;
+        } else {
+            setError("file_upload", "");
+        }
+
+        btnSubmit.disabled = !isValid;
+        return isValid;
+    }
+
+    // Validate Edit Form
+    function validateEditForm() {
+        let isValid = true;
+
+        if (!editTitle.value.trim()) {
+            setError("edit_title", "Title cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("edit_title", "");
+        }
+
+        if (!editSubject.value.trim()) {
+            setError("edit_subject", "Subject name cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("edit_subject", "");
+        }
+
+        if (!editSemester.value) {
+            setError("edit_semester", "Semester must be selected.");
+            isValid = false;
+        } else {
+            setError("edit_semester", "");
+        }
+
+        if (!editType.value) {
+            setError("edit_material_type", "Material type must be selected.");
+            isValid = false;
+        } else {
+            setError("edit_material_type", "");
+        }
+
+        if (!editUploadedBy.value.trim()) {
+            setError("edit_uploaded_by", "Uploaded by cannot be left empty.");
+            isValid = false;
+        } else {
+            setError("edit_uploaded_by", "");
+        }
+
+        const file = editFile.files[0];
+        if (file && !isPdfFile(file)) {
+            setError("edit_file_upload", "File must be a PDF document.");
+            isValid = false;
+        } else {
+            setError("edit_file_upload", "");
+        }
+
+        btnSaveEdit.disabled = !isValid;
+        return isValid;
+    }
+
+    // Dynamic Event Handlers
+    [inputTitle, inputSubject, inputUploadedBy].forEach(el => el.addEventListener("input", validateUploadForm));
+    [inputSemester, inputType, inputFile].forEach(el => el.addEventListener("change", validateUploadForm));
+
+    [editTitle, editSubject, editUploadedBy].forEach(el => el.addEventListener("input", validateEditForm));
+    [editSemester, editType, editFile].forEach(el => el.addEventListener("change", validateEditForm));
+
+    // READ: Fetch Table Data from Database
+    function fetchMaterials() {
+        fetch("php/api.php?action=read")
+            .then(res => res.json())
+            .then(res => {
+                if (res.success) {
+                    loadedMaterials = res.data;
+                    renderTable(loadedMaterials);
+                } else {
+                    showStatus(res.message, true);
+                }
+            })
+            .catch(() => showStatus("Error connecting to server.", true));
+    }
+
+    // Render Table Content
+    function renderTable(data) {
+        tbody.innerHTML = "";
+
+        if (data.length === 0) {
+            const row = document.createElement("tr");
+            row.innerHTML = `<td colspan="7" style="text-align: center; color: #777;">No study materials available.</td>`;
+            tbody.appendChild(row);
+            return;
+        }
+
+        data.forEach(item => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+                <td>${escapeHtml(item.title)}</td>
+                <td>${escapeHtml(item.subject_name)}</td>
+                <td>Semester ${escapeHtml(item.semester)}</td>
+                <td>${escapeHtml(item.material_type)}</td>
+                <td>${escapeHtml(item.uploaded_by)}</td>
+                <td><a href="php/download.php?file=${encodeURIComponent(item.file_path)}" target="_blank">View File</a></td>
+                <td>
+                    <button type="button" class="btn-edit" data-id="${item.id}">Edit</button>
+                    <button type="button" class="btn-delete" data-id="${item.id}">Delete</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
         });
     }
 
-    // Individual Field Validators
-    function validateFullName() {
-        const value = fullNameInput.value.trim();
-        if (value === '') {
-            return setError(fullNameInput, 'fullNameError', 'Full name is required.');
-        } else if (!patterns.fullName.test(value)) {
-            return setError(fullNameInput, 'fullNameError', 'Name must contain only letters (min 3 characters).');
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+
+    // CREATE: Submit Form to Backend
+    uploadForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!validateUploadForm()) return;
+
+        const formData = new FormData(uploadForm);
+        formData.append("action", "create");
+
+        fetch("php/api.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(res => {
+            if (res.success) {
+                uploadForm.reset();
+                validateUploadForm();
+                fetchMaterials();
+                showStatus(res.message);
+            } else {
+                showStatus(res.message, true);
+            }
+        })
+        .catch(() => showStatus("Error submitting form to server.", true));
+    });
+
+    // Table Actions Handler
+    tbody.addEventListener("click", (e) => {
+        const editBtn = e.target.closest(".btn-edit");
+        const deleteBtn = e.target.closest(".btn-delete");
+
+        if (editBtn) {
+            const id = parseInt(editBtn.getAttribute("data-id"), 10);
+            openEditModal(id);
+        } else if (deleteBtn) {
+            deleteTargetId = parseInt(deleteBtn.getAttribute("data-id"), 10);
+            openDeleteModal();
         }
-        return setSuccess(fullNameInput, 'fullNameError');
+    });
+
+    // OPEN EDIT POPUP
+    function openEditModal(id) {
+        const item = loadedMaterials.find(m => parseInt(m.id, 10) === id);
+        if (!item) return;
+
+        editId.value = item.id;
+        editTitle.value = item.title;
+        editSubject.value = item.subject_name;
+        editSemester.value = item.semester;
+        editType.value = item.material_type;
+        editUploadedBy.value = item.uploaded_by;
+        editFile.value = "";
+
+        ["edit_title", "edit_subject", "edit_semester", "edit_material_type", "edit_uploaded_by", "edit_file_upload"].forEach(field => setError(field, ""));
+
+        editModal.removeAttribute("hidden");
+        validateEditForm();
     }
 
-    function validateEmail() {
-        const value = emailInput.value.trim();
-        if (value === '') {
-            return setError(emailInput, 'emailError', 'Email address is required.');
-        } else if (!patterns.email.test(value)) {
-            return setError(emailInput, 'emailError', 'Enter a valid email address.');
+    btnCancelEdit.addEventListener("click", () => {
+        editModal.setAttribute("hidden", "true");
+        editForm.reset();
+    });
+
+    // UPDATE: Submit Changes to Backend
+    editForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        if (!validateEditForm()) return;
+
+        const formData = new FormData(editForm);
+        formData.append("action", "update");
+
+        fetch("php/api.php", {
+            method: "POST",
+            body: formData
+        })
+        .then(res => res.json())
+        .then(res => {
+            if (res.success) {
+                editModal.setAttribute("hidden", "true");
+                fetchMaterials();
+                showStatus(res.message);
+            } else {
+                showStatus(res.message, true);
+            }
+        })
+        .catch(() => showStatus("Error updating record.", true));
+    });
+
+    // DELETE CONFIRMATION MODAL
+    function openDeleteModal() {
+        deleteModal.removeAttribute("hidden");
+    }
+
+    btnCancelDelete.addEventListener("click", () => {
+        deleteModal.setAttribute("hidden", "true");
+        deleteTargetId = null;
+    });
+
+    // DELETE: Confirm & Delete from Backend
+    btnConfirmDelete.addEventListener("click", () => {
+        if (deleteTargetId !== null) {
+            const formData = new FormData();
+            formData.append("action", "delete");
+            formData.append("id", deleteTargetId);
+
+            fetch("php/api.php", {
+                method: "POST",
+                body: formData
+            })
+            .then(res => res.json())
+            .then(res => {
+                if (res.success) {
+                    deleteModal.setAttribute("hidden", "true");
+                    deleteTargetId = null;
+                    fetchMaterials();
+                    showStatus(res.message);
+                } else {
+                    showStatus(res.message, true);
+                }
+            })
+            .catch(() => showStatus("Error deleting record from server.", true));
         }
-        return setSuccess(emailInput, 'emailError');
-    }
+    });
 
-    function validatePhone() {
-        const value = phoneInput.value.trim();
-        if (value === '') {
-            return setError(phoneInput, 'phoneError', 'Phone number is required.');
-        } else if (!patterns.phone.test(value)) {
-            return setError(phoneInput, 'phoneError', 'Enter a valid 10-digit phone number.');
-        }
-        return setSuccess(phoneInput, 'phoneError');
-    }
-
-    function validateDepartment() {
-        if (departmentSelect.value === '') {
-            return setError(departmentSelect, 'departmentError', 'Please select a department.');
-        }
-        return setSuccess(departmentSelect, 'departmentError');
-    }
-
-    function validateAcademicYear() {
-        if (academicYearSelect.value === '') {
-            return setError(academicYearSelect, 'academicYearError', 'Please select your academic year.');
-        }
-        return setSuccess(academicYearSelect, 'academicYearError');
-    }
-
-    function validateStudentId() {
-        const value = studentIdInput.value.trim();
-        if (value === '') {
-            return setError(studentIdInput, 'studentIdError', 'Student ID / Roll No. is required.');
-        } else if (!patterns.studentId.test(value)) {
-            return setError(studentIdInput, 'studentIdError', 'Enter a valid ID (4-20 alphanumeric characters).');
-        }
-        return setSuccess(studentIdInput, 'studentIdError');
-    }
-
-    // Helper UI Functions
-    function setError(inputElement, errorSpanId, message) {
-        inputElement.classList.add('is-invalid');
-        inputElement.classList.remove('is-valid');
-        const errorSpan = document.getElementById(errorSpanId);
-        if (errorSpan) {
-            errorSpan.textContent = message;
-        }
-        return false;
-    }
-
-    function setSuccess(inputElement, errorSpanId) {
-        inputElement.classList.remove('is-invalid');
-        inputElement.classList.add('is-valid');
-        const errorSpan = document.getElementById(errorSpanId);
-        if (errorSpan) {
-            errorSpan.textContent = '';
-        }
-        return true;
-    }
-
-    function showAlert(message, type) {
-        formAlert.textContent = message;
-        formAlert.className = `alert alert-${type}`;
-        formAlert.classList.remove('hidden');
-        
-        // Scroll to alert smoothly if out of view
-        formAlert.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    function hideAlert() {
-        formAlert.classList.add('hidden');
-    }
-
-    // Simulate Client-Side Async Handling (Pre-PHP Phase)
-    function simulateFormSubmission() {
-        hideAlert();
-        setLoadingState(true);
-
-        setTimeout(() => {
-            setLoadingState(false);
-            showAlert('Frontend validation successful! Ready for Phase 3 integration.', 'success');
-            
-            // Reset form fields state visual
-            form.reset();
-            const inputs = form.querySelectorAll('input, select');
-            inputs.forEach(input => {
-                input.classList.remove('is-valid', 'is-invalid');
-            });
-        }, 1200);
-    }
-
-    function setLoadingState(isLoading) {
-        if (isLoading) {
-            submitBtn.disabled = true;
-            btnText.textContent = 'Processing...';
-            spinner.classList.remove('hidden');
-        } else {
-            submitBtn.disabled = false;
-            btnText.textContent = 'Complete Registration';
-            spinner.classList.add('hidden');
-        }
-    }
+    // Initial Load from Database
+    fetchMaterials();
+    validateUploadForm();
 });
